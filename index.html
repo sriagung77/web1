@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SMK Interaktif — Media Pembelajaran</title>
+  <meta name="description" content="Website media pembelajaran interaktif untuk SMK: materi, kuis, matching, latihan praktis, dan catatan." />
+  <style>
+    :root{--accent:#1565c0;--muted:#6b7280;--bg:#f7fafc}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;padding:16px;background:var(--bg);color:#0f172a}
+    header{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+    .logo{background:var(--accent);color:#fff;padding:10px 14px;border-radius:10px;font-weight:700}
+    .container{display:grid;grid-template-columns:300px 1fr;gap:16px}
+    @media(max-width:900px){.container{grid-template-columns:1fr} .sidebar{order:2}}
+    .card{background:#fff;padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+    .sidebar .lesson{padding:10px;border-radius:8px;margin-bottom:8px;cursor:pointer}
+    .lesson.active{background:linear-gradient(90deg,rgba(21,101,192,0.08),transparent);border-left:4px solid var(--accent)}
+    .small{font-size:13px;color:var(--muted)}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    button{background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(21,101,192,0.12)}
+    h2{margin:0 0 8px 0}
+    .lesson-content{min-height:380px}
+    .quiz-choices{display:flex;flex-direction:column;gap:8px}
+    .choice{padding:10px;border-radius:8px;border:1px solid #e6eef8;cursor:pointer}
+    .choice.correct{background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.25)}
+    .choice.wrong{background:rgba(239,68,68,0.06);border-color:rgba(239,68,68,0.25)}
+    .matching{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1;min-width:180px}
+    .draggable{padding:8px;margin:6px;border-radius:8px;border:1px dashed #cbd5e1;background:#fff;cursor:move}
+    .dropzone{min-height:42px;border-radius:8px;border:2px dashed #eef2ff;padding:8px}
+    .canvas-wrap{text-align:center}
+    canvas{border-radius:8px;background:#fff;display:block;margin:0 auto}
+    footer{margin-top:16px;text-align:center;color:var(--muted);font-size:13px}
+    .progress{height:8px;background:#e6eef8;border-radius:8px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:var(--accent);width:0%}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">SMK Interaktif</div>
+    <div>
+      <div style="font-weight:700">Media Pembelajaran untuk SMK</div>
+      <div class="small">Modul: Teknik Sepeda Motor — Dasar Kelistrikan</div>
+    </div>
+    <div style="margin-left:auto" class="small">Status: <strong id="status">Siap</strong></div>
+  </header>
+
+  <div class="container">
+    <aside class="sidebar card">
+      <h3>Daftar Materi</h3>
+      <div id="lessonsList"></div>
+      <hr />
+      <div class="small">Progress</div>
+      <div class="progress" title="Progress menyelesaikan modul"><i id="progressBar"></i></div>
+      <div style="margin-top:8px" class="small">Tersimpan otomatis pada browser.</div>
+    </aside>
+
+    <main class="card">
+      <div style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+        <div>
+          <h2 id="lessonTitle">Pilih materi</h2>
+          <div class="small" id="lessonDesc">Klik salah satu materi di daftar sebelah kiri untuk membuka.</div>
+        </div>
+        <div class="actions">
+          <button id="btnMarkDone">Tandai Selesai</button>
+          <button class="ghost" id="btnReset">Reset Progress</button>
+        </div>
+      </div>
+
+      <section class="lesson-content" id="lessonContent">
+        <div class="small">Tidak ada materi yang dipilih.</div>
+      </section>
+
+      <hr />
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div class="small">Fitur: Materi teks & video, kuis pilihan ganda, matching drag-and-drop, area sketsa (canvas), unggah tugas.</div>
+        <div>
+          <button id="btnExport">Ekspor Laporan (JSON)</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer class="small">Dibuat untuk pembelajaran SMK — contoh template interaktif. Ubah data mata pelajaran sesuai kebutuhan.</footer>
+
+  <script>
+    // SAMPLE DATA: tambahkan/ubah sesuai mata pelajaran
+    const LESSONS = [
+      {
+        id: 'l1',
+        title: 'Pengenalan Sistem Kelistrikan Motor',
+        desc: 'Komponen, simbol, dan diagram sederhana',
+        type: 'text',
+        content: `<p>Sistem kelistrikan motor meliputi aki, koil, regulator, dan wiring harness. Pada modul ini siswa mengenal fungsi tiap komponen dan cara membaca diagram sederhana.</p>
+        <ul><li>Aki: sumber listrik</li><li>Koil: menghasilkan tegangan tinggi</li><li>Regulator: menjaga kestabilan tegangan</li></ul>
+        <p><strong>Durasi:</strong> 20 menit</p>`
+      },
+      {
+        id: 'l2',
+        title: 'Video: Memeriksa Tegangan Aki',
+        desc: 'Video demonstrasi pemeriksaan aki menggunakan multimeter',
+        type: 'video',
+        content: 'https://www.youtube.com/embed/dQw4w9WgXcQ' // ganti dengan video pembelajaran sebenarnya
+      },
+      {
+        id: 'l3',
+        title: 'Kuis: Dasar Kelistrikan (5 soal)',
+        desc: 'Uji pemahaman singkat',
+        type: 'quiz',
+        content: {
+          questions: [
+            {q:'Komponen yang menyimpan energi listrik pada kendaraan?', choices:['Aki','Koil','Regulator','Busi'], a:0},
+            {q:'Alat untuk mengukur tegangan listrik?', choices:['Obeng','Multimeter','Tang','Palu'], a:1},
+            {q:'Yang bukan fungsi regulator adalah?', choices:['Menjaga tegangan','Mengubah arus AC ke DC','Mencegah overcharge','Melindungi peralatan'], a:1},
+            {q:'Simbol ground pada diagram biasanya digambarkan sebagai?', choices:['Garis lurus','Segitiga terbalik','Garis bertingkat','Lingkaran'], a:2},
+            {q:'Warna kabel massa biasanya?', choices:['Merah','Hitam','Kuning','Biru'], a:1}
+          ]
+        }
+      },
+      {
+        id: 'l4',
+        title: 'Matching: Alat dan Fungsinya',
+        desc: 'Seret alat ke fungsi yang sesuai',
+        type: 'matching',
+        content: {
+          pairs: [
+            ['Multimeter','Mengukur tegangan/arus/ resistansi'],
+            ['Obeng','Melonggarkan/mengencangkan sekrup'],
+            ['Tang','Memegang atau memotong kabel'],
+            ['Kunci Pas','Melepas mur/baut']
+          ]
+        }
+      },
+      {
+        id: 'l5',
+        title: 'Latihan Praktik: Sketsa Rangkaian Sederhana',
+        desc: 'Gambarkan rangkaian sederhana pada area sketsa lalu unggah pekerjaanmu.',
+        type: 'sketch',
+        content: {}
+      }
+    ];
+
+    // --- App state & storage ---
+    const state = {
+      current:null,
+      done: JSON.parse(localStorage.getItem('smk_done')||'{}')
+    };
+
+    // --- Helpers ---
+    const el = id=>document.getElementById(id);
+    function saveDone(){ localStorage.setItem('smk_done', JSON.stringify(state.done)); updateProgress(); }
+    function updateProgress(){ const total=LESSONS.length; const doneCount=Object.keys(state.done).filter(k=>state.done[k]).length; const pct=Math.round(doneCount/total*100); el('progressBar').style.width=pct+'%'; }
+
+    // --- Render lesson list ---
+    function renderLessons(){
+      const out=[]; for(const l of LESSONS){
+        const div=document.createElement('div'); div.className='lesson card'; if(state.current===l.id) div.classList.add('active');
+        div.innerHTML=`<div style='display:flex;justify-content:space-between;align-items:center'><div><strong>${l.title}</strong><div class='small'>${l.desc}</div></div><div class='small'>${state.done[l.id]? '✔️':'—'}</div></div>`;
+        div.onclick=()=>openLesson(l.id);
+        out.push(div);
+      }
+      const container=el('lessonsList'); container.innerHTML=''; out.forEach(d=>container.appendChild(d));
+    }
+
+    // --- Open lesson ---
+    function openLesson(id){ state.current=id; renderLessons(); const L = LESSONS.find(x=>x.id===id); el('lessonTitle').textContent=L.title; el('lessonDesc').textContent=L.desc;
+      const content=el('lessonContent'); content.innerHTML='';
+      if(L.type==='text'){
+        const div=document.createElement('div'); div.innerHTML=L.content; content.appendChild(div);
+      } else if(L.type==='video'){
+        const iframe=document.createElement('iframe'); iframe.width='100%'; iframe.height='360'; iframe.src=L.content; iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'; iframe.allowFullscreen=true; content.appendChild(iframe);
+      } else if(L.type==='quiz'){
+        renderQuiz(L.content.questions, content);
+      } else if(L.type==='matching'){
+        renderMatching(L.content.pairs, content);
+      } else if(L.type==='sketch'){
+        renderSketch(content);
+      }
+    }
+
+    // --- Quiz renderer ---
+    function renderQuiz(questions, mount){
+      let idx=0; const answers=[];
+      const container=document.createElement('div');
+      const qWrap=document.createElement('div');
+      const nav=document.createElement('div'); nav.style.marginTop='12px';
+
+      function show(){ qWrap.innerHTML=''; const q=questions[idx]; const p=document.createElement('div'); p.innerHTML=`<div class='small'>Soal ${idx+1} dari ${questions.length}</div><h3 style='margin-top:6px'>${q.q}</h3>`;
+        const choices=document.createElement('div'); choices.className='quiz-choices'; q.choices.forEach((c,i)=>{
+          const d=document.createElement('div'); d.className='choice'; d.textContent=c; d.onclick=()=>{ answers[idx]=i; Array.from(choices.children).forEach(n=>n.classList.remove('correct','wrong')); if(i===q.a){ d.classList.add('correct'); } else { d.classList.add('wrong'); }
+            setTimeout(()=>{ if(idx<questions.length-1){ idx++; show(); } else { showResult(); } },700);
+          };
+          choices.appendChild(d);
+        });
+        qWrap.appendChild(p); qWrap.appendChild(choices);
+      }
+      function showResult(){ const score = questions.reduce((s,q,i)=> s + ((answers[i]===q.a)?1:0),0); qWrap.innerHTML=`<h3>Hasil: ${score} / ${questions.length}</h3><div class='small'>Kesimpulan: ${score>=Math.ceil(questions.length*0.6)?'Lulus':'Perlu Remedial'}</div>`; state.done[state.current]=true; saveDone(); renderLessons(); }
+
+      const prevBtn=document.createElement('button'); prevBtn.textContent='Sebelumnya'; prevBtn.onclick=()=>{ if(idx>0){ idx--; show(); }};
+      const nextBtn=document.createElement('button'); nextBtn.textContent='Berikutnya'; nextBtn.onclick=()=>{ if(idx<questions.length-1){ idx++; show(); }};
+      nav.appendChild(prevBtn); nav.appendChild(nextBtn);
+      container.appendChild(qWrap); container.appendChild(nav); mount.appendChild(container); show();
+    }
+
+    // --- Matching renderer ---
+    function renderMatching(pairs, mount){
+      const left = pairs.map(p=>p[0]).sort(()=>Math.random()-0.5);
+      const right = pairs.map(p=>p[1]).sort(()=>Math.random()-0.5);
+      const wrapper=document.createElement('div'); wrapper.className='matching';
+      const colA=document.createElement('div'); colA.className='col';
+      const colB=document.createElement('div'); colB.className='col';
+      left.forEach(item=>{
+        const d=document.createElement('div'); d.className='draggable'; d.draggable=true; d.textContent=item; d.id='drag-'+item.replace(/\s+/g,'_'); d.ondragstart=(ev)=>ev.dataTransfer.setData('text/plain', item);
+        colA.appendChild(d);
+      });
+      right.forEach(item=>{
+        const dz=document.createElement('div'); dz.className='dropzone'; dz.textContent='(lepas di sini)\n'+item; dz.dataset.target=item; dz.ondragover=(e)=>e.preventDefault(); dz.ondrop=(e)=>{ e.preventDefault(); const val=e.dataTransfer.getData('text/plain'); dz.textContent = val + ' → ' + item; dz.dataset.pair=val; };
+        colB.appendChild(dz);
+      });
+      const checkBtn=document.createElement('button'); checkBtn.textContent='Periksa Jawaban'; checkBtn.onclick=()=>{
+        let correct=0; colB.querySelectorAll('.dropzone').forEach(dz=>{ const leftVal=dz.dataset.pair; if(!leftVal) return; const ok = pairs.some(p=>p[0]===leftVal && p[1]===dz.dataset.target); if(ok) { correct++; dz.style.borderColor='rgba(16,185,129,0.25)'; } else { dz.style.borderColor='rgba(239,68,68,0.25)'; }});
+        alert(`Benar: ${correct} dari ${pairs.length}`);
+        if(correct===pairs.length){ state.done[state.current]=true; saveDone(); renderLessons(); }
+      };
+      wrapper.appendChild(colA); wrapper.appendChild(colB); wrapper.appendChild(checkBtn);
+      mount.appendChild(wrapper);
+    }
+
+    // --- Sketch renderer (canvas) ---
+    function renderSketch(mount){
+      const wrap=document.createElement('div'); wrap.className='canvas-wrap';
+      const canvas=document.createElement('canvas'); canvas.width=800; canvas.height=400; canvas.style.maxWidth='100%';
+      const ctx=canvas.getContext('2d'); ctx.lineWidth=2; ctx.strokeStyle='#111';
+      let drawing=false; let last={x:0,y:0};
+      canvas.onpointerdown=(e)=>{ drawing=true; last={x:e.offsetX, y:e.offsetY}; };
+      canvas.onpointermove=(e)=>{ if(!drawing) return; const rect=canvas.getBoundingClientRect(); const x=(e.clientX-rect.left)*(canvas.width/rect.width); const y=(e.clientY-rect.top)*(canvas.height/rect.height); ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(x,y); ctx.stroke(); last={x,y}; };
+      canvas.onpointerup=()=>{ drawing=false; };
+      const clearBtn=document.createElement('button'); clearBtn.textContent='Bersihkan'; clearBtn.onclick=()=>{ ctx.clearRect(0,0,canvas.width,canvas.height); };
+      const saveBtn=document.createElement('button'); saveBtn.textContent='Simpan & Unggah (File)'; saveBtn.onclick=()=>{ canvas.toBlob(blob=>{
+        const a=document.createElement('a'); const url=URL.createObjectURL(blob); a.href=url; a.download='sketsa_'+(new Date().toISOString())+'.png'; a.click(); URL.revokeObjectURL(url); alert('Gambar diunduh. Silakan unggah file ke platform LMS atau kirim ke guru.'); state.done[state.current]=true; saveDone(); renderLessons(); }); };
+      wrap.appendChild(canvas); const ctrl=document.createElement('div'); ctrl.style.marginTop='8px'; ctrl.appendChild(clearBtn); ctrl.appendChild(saveBtn); wrap.appendChild(ctrl);
+      mount.appendChild(wrap);
+    }
+
+    // --- Buttons ---
+    el('btnMarkDone').onclick=()=>{ if(!state.current) return alert('Pilih materi terlebih dahulu.'); state.done[state.current]=true; saveDone(); renderLessons(); alert('Materi ditandai selesai.'); };
+    el('btnReset').onclick=()=>{ if(confirm('Reset semua progress?')){ state.done={}; saveDone(); renderLessons(); }};
+    el('btnExport').onclick=()=>{ const data={done:state.done, timestamp:new Date().toISOString()}; const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='laporan_progress_smk.json'; a.click(); URL.revokeObjectURL(a.href); }
+
+    // --- Init ---
+    renderLessons(); updateProgress();
+
+    // Open first lesson by default
+    openLesson(LESSONS[0].id);
+
+    // Optional: save periodically
+    setInterval(()=>{ localStorage.setItem('smk_auto_save', JSON.stringify({current:state.current, done:state.done, last:new Date().toISOString()})); }, 15000);
+  </script>
+</body>
+</html>
